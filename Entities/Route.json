@@ -1,0 +1,54 @@
+{
+  "name": "Route",
+  "type": "object",
+  "properties": {
+    "boat_name": {
+      "type": "string",
+      "description": "Nome da embarca\u00e7\u00e3o"
+    },
+    "origin": {
+      "type": "string",
+      "description": "Cidade de origem"
+    },
+    "destination": {
+      "type": "string",
+      "description": "Cidade de destino"
+    },
+    "departure_time": {
+      "type": "string",
+      "description": "Hor\u00e1rio de partida"
+    },
+    "travel_duration": {
+      "type": "string",
+      "description": "Dura\u00e7\u00e3o da viagem"
+    },
+    "price": {
+      "type": "string",
+      "description": "Pre\u00e7o da passagem"
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Dias de funcionamento"
+    },
+    "image": {
+      "type": "string",
+      "description": "Imagem da embarca\u00e7\u00e3o"
+    },
+    "contact_phone": {
+      "type": "string",
+      "description": "Telefone para reservas"
+    },
+    "capacity": {
+      "type": "number",
+      "description": "Capacidade de passageiros"
+    }
+  },
+  "required": [
+    "boat_name",
+    "origin",
+    "destination"
+  ]
+}

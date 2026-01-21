@@ -1,0 +1,21 @@
+{
+  "name": "Favorite",
+  "type": "object",
+  "properties": {
+    "place_id": {
+      "type": "string",
+      "description": "ID do local favoritado"
+    },
+    "place_name": {
+      "type": "string",
+      "description": "Nome do local para exibi\u00e7\u00e3o r\u00e1pida"
+    },
+    "place_image": {
+      "type": "string",
+      "description": "Imagem do local"
+    }
+  },
+  "required": [
+    "place_id"
+  ]
+}

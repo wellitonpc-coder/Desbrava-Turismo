@@ -1,0 +1,77 @@
+{
+  "name": "Place",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nome do local tur\u00edstico"
+    },
+    "address": {
+      "type": "string",
+      "description": "Endere\u00e7o do local"
+    },
+    "description": {
+      "type": "string",
+      "description": "Descri\u00e7\u00e3o detalhada do local"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "Natureza",
+        "Balne\u00e1rios",
+        "Turismo",
+        "Hotelaria",
+        "Gastronomia",
+        "Cultura"
+      ],
+      "description": "Categoria do local"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de URLs das imagens"
+    },
+    "rating": {
+      "type": "number",
+      "description": "Avalia\u00e7\u00e3o de 1 a 5"
+    },
+    "price": {
+      "type": "string",
+      "description": "Pre\u00e7o ou faixa de pre\u00e7o"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Telefone para contato/WhatsApp"
+    },
+    "latitude": {
+      "type": "number",
+      "description": "Latitude para o mapa"
+    },
+    "longitude": {
+      "type": "number",
+      "description": "Longitude para o mapa"
+    },
+    "amenities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Comodidades dispon\u00edveis"
+    },
+    "opening_hours": {
+      "type": "string",
+      "description": "Hor\u00e1rio de funcionamento"
+    },
+    "is_verified": {
+      "type": "boolean",
+      "default": true,
+      "description": "Se o local foi verificado"
+    }
+  },
+  "required": [
+    "name",
+    "category"
+  ]
+}
