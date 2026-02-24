@@ -1,16 +1,58 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'; // <--- Importante
-import { Tabs } from 'expo-router';
+import { supabase } from '@/lib/supabase';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Tabs, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-// Troquei Ship por Anchor para combinar com a tela
 import { Anchor, Compass, Heart } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import '../global.css';
 
 // Cria o cliente que gerencia o cache dos dados
 const queryClient = new QueryClient();
 
 export default function Layout() {
+  const [session, setSession] = useState<any>(null);
+  const [initialized, setInitialized] = useState(false);
+  const router = useRouter();
+  const segments = useSegments();
+
+  // --- LÓGICA DE PROTEÇÃO (O VIGIA) ---
+  useEffect(() => {
+    // 1. Verifica sessão inicial
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setInitialized(true);
+    });
+
+    // 2. Escuta Login/Logout em tempo real
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      
+      if (!session) {
+        // @ts-ignore
+        if (segments[0] !== 'login') {
+          router.replace('/login');
+        }
+      } 
+      // @ts-ignore
+      else if (session && segments[0] === 'login') {
+        router.replace('/');
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [segments]);
+
+  // Tela de Carregamento Inicial
+  if (!initialized) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#059669" />
+      </View>
+    );
+  }
+
   return (
-    // "Abraça" o app com o provedor de dados
     <QueryClientProvider client={queryClient}>
       <StatusBar style="dark" />
       <Tabs
@@ -22,12 +64,18 @@ export default function Layout() {
             borderColor: '#f3f4f6',
             height: 60,
             paddingBottom: 10,
-            paddingTop: 10
+            paddingTop: 10,
+            elevation: 5, // Sombra no Android
+            shadowColor: '#000', // Sombra no iOS
+            shadowOpacity: 0.1,
+            shadowRadius: 4,
           },
           tabBarActiveTintColor: '#059669', // Emerald 600
           tabBarInactiveTintColor: '#9ca3af', // Gray 400
+          tabBarLabelStyle: { fontSize: 12, fontWeight: '500' }
         }}
       >
+        {/* --- ABAS VISÍVEIS --- */}
         <Tabs.Screen
           name="index"
           options={{
@@ -36,7 +84,6 @@ export default function Layout() {
           }}
         />
         
-        {/* CORREÇÃO AQUI: O nome deve ser "fluvial" (igual ao arquivo fluvial.tsx) */}
         <Tabs.Screen
           name="fluvial"
           options={{
@@ -53,7 +100,17 @@ export default function Layout() {
           }}
         />
 
-        {/* Esconde telas que não são abas */}
+        {/* --- TELAS ESCONDIDAS (href: null) --- */}
+        
+        {/* Adicionado: Detalhes do Barco */}
+        <Tabs.Screen
+          name="boat-details"
+          options={{
+            href: null, // Não aparece ícone na barra
+            tabBarStyle: { display: 'none' } // Esconde a barra inteira quando estiver nessa tela
+          }}
+        />
+
         <Tabs.Screen
           name="place-details"
           options={{
@@ -65,17 +122,16 @@ export default function Layout() {
         <Tabs.Screen
           name="profile"
           options={{
-            href: null, // Esconde da barra de baixo
-            tabBarStyle: { display: 'none' } // Esconde a barra quando estiver nesta tela
+            href: null,
+            tabBarStyle: { display: 'none' }
           }}
         />
 
         <Tabs.Screen
-           name="login"
-           options={{
+            name="login"
+            options={{
             href: null,
-            tabBarStyle: { display: 'none' }, // Esconde a barra de navegação
-            headerShown: false, // Garante que não tenha cabeçalho padrão
+            tabBarStyle: { display: 'none' },
           }}
         />
       </Tabs>

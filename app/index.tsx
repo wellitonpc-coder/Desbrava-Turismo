@@ -1,200 +1,217 @@
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { supabase } from '@/lib/supabase';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { Compass, MapPin, Search, Sparkles } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { Dimensions, Image, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Link, Stack, useFocusEffect } from 'expo-router';
+import {
+  BedDouble,
+  Landmark,
+  LayoutGrid,
+  MapPin,
+  PartyPopper,
+  Search,
+  ShoppingBag,
+  Tent,
+  Trees, Utensils,
+  XCircle
+} from 'lucide-react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
-// Componentes locais (vamos criar/atualizar eles logo abaixo)
-import CategoryFilter from '@/components/tourism/CategoryFilter';
-import PlaceCard from '@/components/tourism/PlaceCard';
+export default function HomeScreen() {
+  const [places, setPlaces] = useState<any[]>([]);
+  const [filteredPlaces, setFilteredPlaces] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  
+  // Dados do Usuário
+  const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  const [userName, setUserName] = useState('Visitante');
 
-const { width } = Dimensions.get('window');
+  // Filtros
+  const [selectedCategory, setSelectedCategory] = useState('Todas'); 
+  const [selectedCity, setSelectedCity] = useState('Todas');         
 
-export default function Home() {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const [searchText, setSearchText] = useState('');
-  const [activeCategory, setActiveCategory] = useState('Todos');
+  const cities = ['Todas', 'Macapá', 'Santana', 'Ferreira Gomes'];
+  // Adicionei 'Hospedagem' aqui para os hotéis funcionarem
+  const categories = ['Todas', 'Hospedagem', 'Histórico', 'Natureza', 'Gastronomia', 'Cultura', 'Lazer', 'Compras'];
 
-  // --- BUSCA DADOS DO SUPABASE ---
-  const { data: places = [], isLoading } = useQuery({
-    queryKey: ['places'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('places').select('*');
-      if (error) throw error;
-      return data || [];
-    },
-  });
+  const HEADER_IMAGE = 'https://ttdjekhnnivknsnmxvin.supabase.co/storage/v1/object/public/app-imagens/Fortaleza%20de%20Sao%20Jose/FortalezaSaoJose1.jpeg'; 
 
-  const { data: favorites = [] } = useQuery({
-    queryKey: ['favorites'],
-    queryFn: async () => {
-      const { data } = await supabase.from('favorites').select('*');
-      return data || [];
-    },
-  });
-
-  // --- LÓGICA DE FAVORITOS ---
-  const toggleFavoriteMutation = useMutation({
-    mutationFn: async (place: any) => {
-      const existing = favorites.find((f: any) => f.place_id === place.id);
-      if (existing) {
-        await supabase.from('favorites').delete().eq('id', existing.id);
-      } else {
-        await supabase.from('favorites').insert({
-          place_id: place.id,
-          // Como não salvamos nome/foto na tabela favorites do banco SQL real (usamos JOIN),
-          // aqui enviamos apenas o ID. O resto o JOIN resolve.
-        });
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['favorites'] });
+  const getCategoryIcon = (category: string, color: string) => {
+    switch (category) {
+      case 'Todas': return <LayoutGrid size={18} color={color} />;
+      case 'Hospedagem': return <BedDouble size={18} color={color} />;
+      case 'Histórico': return <Landmark size={18} color={color} />;
+      case 'Natureza': return <Trees size={18} color={color} />;
+      case 'Gastronomia': return <Utensils size={18} color={color} />;
+      case 'Cultura': return <Tent size={18} color={color} />; 
+      case 'Lazer': return <PartyPopper size={18} color={color} />;
+      case 'Compras': return <ShoppingBag size={18} color={color} />;
+      default: return <LayoutGrid size={18} color={color} />;
     }
-  });
+  };
 
-  const isFavorite = (placeId: number) => favorites.some((f: any) => f.place_id === placeId);
+  useEffect(() => {
+    fetchPlaces();
+  }, []);
 
-  // --- FILTROS ---
-  const filteredPlaces = places.filter((place: any) => {
-    const matchesCategory = activeCategory === 'Todos' || place.category === activeCategory;
-    const matchesSearch = place.name?.toLowerCase().includes(searchText.toLowerCase()) ||
-                          place.address?.toLowerCase().includes(searchText.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  useFocusEffect(
+    useCallback(() => {
+      getUserInfo();
+    }, [])
+  );
+
+  async function getUserInfo() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      const { data } = await supabase
+        .from('profiles')
+        .select('full_name, avatar_url')
+        .eq('id', session.user.id)
+        .single();
+
+      if (data) {
+        setUserName(data.full_name || 'Viajante');
+        setUserAvatar(data.avatar_url);
+      }
+    }
+  }
+
+  async function fetchPlaces() {
+    const { data } = await supabase.from('places').select('*');
+    if (data) {
+      setPlaces(data);
+      setFilteredPlaces(data);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    let result = places;
+    if (selectedCity !== 'Todas') result = result.filter(p => p.city === selectedCity);
+    if (selectedCategory !== 'Todas') result = result.filter(p => p.category === selectedCategory);
+    if (search) {
+      const lower = search.toLowerCase();
+      result = result.filter(p => p.name.toLowerCase().includes(lower) || p.description.toLowerCase().includes(lower));
+    }
+    setFilteredPlaces(result);
+  }, [search, selectedCity, selectedCategory, places]);
+
+  const renderPlaceCard = ({ item }: { item: any }) => (
+    <Link href={`/place-details?id=${item.id}`} asChild>
+      <TouchableOpacity className="mb-6 bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden active:opacity-90">
+        <View className="h-48 w-full relative">
+          <Image source={{ uri: item.image_url }} className="w-full h-full" resizeMode="cover"/>
+          <View className="absolute top-3 right-3 bg-white/95 backdrop-blur-sm px-2 py-1 rounded-lg shadow-sm">
+            <Text className="text-xs font-bold text-emerald-800">⭐ {item.rating}</Text>
+          </View>
+          <View className="absolute bottom-3 left-3 bg-black/60 px-2 py-1 rounded-md flex-row items-center">
+             <MapPin size={10} color="white" />
+             <Text className="text-white text-[10px] ml-1 font-bold">{item.city}</Text>
+          </View>
+        </View>
+        <View className="p-4">
+          <View className="flex-row justify-between items-center mb-1">
+             <View className="flex-row items-center bg-emerald-50 px-2 py-1 rounded-md">
+                {getCategoryIcon(item.category, '#059669')}
+                <Text className="text-xs font-bold text-emerald-700 uppercase tracking-wider ml-1">{item.category}</Text>
+             </View>
+             <Text className="text-xs text-gray-400 font-medium">{item.price}</Text>
+          </View>
+          <Text className="text-lg font-bold text-gray-900 mb-1 leading-tight mt-2">{item.name}</Text>
+          <Text className="text-gray-500 text-sm" numberOfLines={1}>{item.address}</Text>
+        </View>
+      </TouchableOpacity>
+    </Link>
+  );
 
   return (
     <View className="flex-1 bg-gray-50">
+      <Stack.Screen options={{ headerShown: false }} />
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-      
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
-        
-        {/* --- HERO SECTION (A parte verde bonita) --- */}
-        <View className="relative h-[340px]">
-          {/* Imagem de Fundo */}
-          <Image 
-            source={{ uri: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800' }} 
-            className="absolute w-full h-full"
-            resizeMode="cover"
-          />
+
+      {/* HEADER */}
+      <View className="bg-white pb-4 shadow-sm z-10 rounded-b-[40px] overflow-visible">
+        <View className="h-64 w-full relative">
+          <Image source={{ uri: HEADER_IMAGE }} className="w-full h-full rounded-b-[40px]" resizeMode="cover" />
+          <View className="absolute inset-0 bg-black/30 rounded-b-[40px]" />
           
-          {/* Gradiente Verde por cima */}
-          <LinearGradient
-            colors={['rgba(6, 78, 59, 0.85)', 'rgba(6, 95, 70, 0.7)', 'rgba(6, 78, 59, 0.95)']}
-            className="absolute inset-0"
-          />
-          
-          <SafeAreaView className="flex-1 px-5 pt-2">
-            {/* Header Topo */}
-            <View className="flex-row justify-between items-start mb-6">
-              <View>
-                <View className="flex-row items-center gap-2 mb-1">
-                  <Sparkles size={16} color="#FBBF24" fill="#FBBF24" />
-                  <Text className="text-emerald-200 text-sm font-medium">Bem-vindo ao Meio do Mundo</Text>
+          <View className="absolute bottom-14 left-6 pr-20">
+            <Text className="text-emerald-100 font-bold text-xs uppercase tracking-widest mb-1 shadow-sm">Bem-vindo ao Amapá</Text>
+            <Text className="text-3xl font-extrabold text-white leading-tight" style={{ textShadowColor: 'rgba(0,0,0,0.5)', textShadowOffset: {width: 1, height: 1}, textShadowRadius: 4 }}>
+              Olá, {userName.split(' ')[0]}!
+            </Text>
+          </View>
+
+          {/* AVATAR */}
+          <View className="absolute top-24 right-6">
+            <Link href="/profile" asChild>
+              <TouchableOpacity className="relative shadow-2xl shadow-black">
+                <View className="">   {/* Linha*/}
+                  <Avatar className="w-16 h-16"> 
+                      <AvatarImage source={{ uri: 'https://ttdjekhnnivknsnmxvin.supabase.co/storage/v1/object/public/app-imagens/icon.png' }} />
+                      <AvatarFallback className="bg-white/20 backdrop-blur-md">
+                        <Text className="text-white font-bold text-xl">{userName.substring(0, 2).toUpperCase()}</Text>
+                      </AvatarFallback>
+                  </Avatar>
                 </View>
-                <Text className="text-white text-3xl font-bold max-w-[250px] leading-tight">
-                  Explore o Amapá
-                </Text>
-              </View>
-              
-            
-              {/* Logo / Avatar - Agora clicável */}
-               <TouchableOpacity 
-                 onPress={() => router.push('/profile' as any)}
-                 className="w-12 h-12 rounded-2xl bg-white/20 border border-white/30 overflow-hidden items-center justify-center active:bg-white/30"
-                  >
-                 <Image 
-                    source={{ uri: 'https://github.com/shadcn.png' }} 
-                    className="w-full h-full" 
-                  />
-               </TouchableOpacity>
-            </View>
-
-            {/* Stats (Cards transparentes) */}
-            <View className="flex-row gap-4 mt-2">
-               <View className="flex-row items-center gap-3 bg-white/10 p-2 pr-4 rounded-2xl backdrop-blur-md border border-white/10">
-                 <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center">
-                   <MapPin size={20} color="white" />
-                 </View>
-                 <View>
-                   <Text className="text-white font-bold text-lg">{places.length}+</Text>
-                   <Text className="text-emerald-200 text-xs">Destinos</Text>
-                 </View>
-               </View>
-
-               <View className="flex-row items-center gap-3 bg-white/10 p-2 pr-4 rounded-2xl backdrop-blur-md border border-white/10">
-                 <View className="w-10 h-10 rounded-xl bg-white/20 items-center justify-center">
-                   <Compass size={20} color="white" />
-                 </View>
-                 <View>
-                   <Text className="text-white font-bold text-lg">7</Text>
-                   <Text className="text-emerald-200 text-xs">Categorias</Text>
-                 </View>
-               </View>
-            </View>
-          </SafeAreaView>
+              </TouchableOpacity>
+            </Link>
+          </View>
         </View>
 
-        {/* --- BARRA DE BUSCA FLUTUANTE --- */}
-        <View className="px-5 -mt-7 mb-6">
-          <View className="flex-row items-center bg-white rounded-2xl px-4 h-14 shadow-lg shadow-emerald-900/20">
-            <Search size={22} color="#9CA3AF" />
+        {/* BUSCA */}
+        <View className="px-6 -mt-8">
+          <View className="flex-row items-center bg-white rounded-2xl px-5 py-4 shadow-lg shadow-gray-200/50 border border-gray-100">
+            <Search size={22} color="#059669" />
             <TextInput 
-              className="ml-3 flex-1 text-gray-800 text-base h-full"
-              placeholder="Buscar destinos, atrações..."
+              placeholder="Para onde vamos hoje?" 
+              className="flex-1 ml-3 text-base text-gray-900 font-medium"
               placeholderTextColor="#9CA3AF"
-              value={searchText}
-              onChangeText={setSearchText}
+              value={search} onChangeText={setSearch}
             />
+            {search.length > 0 && (
+              <TouchableOpacity onPress={() => setSearch('')}><XCircle size={20} color="#9CA3AF" /></TouchableOpacity>
+            )}
           </View>
         </View>
 
-        {/* --- CATEGORIAS --- */}
-        <View className="mb-8">
-          <CategoryFilter 
-            activeCategory={activeCategory} 
-            onCategoryChange={setActiveCategory} 
-          />
+        {/* FILTROS */}
+        <View className="mt-8 pl-6">
+           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row pr-6">
+            {cities.map((city) => (
+              <TouchableOpacity key={city} onPress={() => setSelectedCity(city)}
+                className={`mr-3 px-6 py-2.5 rounded-full border shadow-sm active:scale-95 transition-all ${selectedCity === city ? 'bg-emerald-600 border-emerald-600' : 'bg-white border-gray-200'}`}>
+                <Text className={`text-sm font-bold ${selectedCity === city ? 'text-white' : 'text-gray-600'}`}>{city === 'Todas' ? 'Todas as Cidades' : city}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
-
-        {/* --- LISTA DE RESULTADOS --- */}
-        <View className="px-5">
-          <View className="flex-row justify-between items-end mb-4">
-             <View>
-                <Text className="text-xl font-bold text-gray-800">
-                  {activeCategory === 'Todos' ? 'Todos os Destinos' : activeCategory}
-                </Text>
-                <Text className="text-gray-500 text-sm mt-1">
-                  {filteredPlaces.length} locais encontrados
-                </Text>
-             </View>
-          </View>
-
-          {isLoading ? (
-             <Text className="text-center text-gray-400 py-10">Carregando...</Text>
-          ) : filteredPlaces.length === 0 ? (
-             <View className="items-center py-10">
-               <Search size={40} color="#D1D5DB" />
-               <Text className="text-gray-400 mt-2">Nenhum local encontrado</Text>
-             </View>
-          ) : (
-            <View className="gap-5">
-              {filteredPlaces.map((place: any) => (
-                <PlaceCard 
-                  key={place.id} 
-                  place={place} 
-                  isFavorite={isFavorite(place.id)}
-                  onFavorite={() => toggleFavoriteMutation.mutate(place)}
-                />
-              ))}
-            </View>
-          )}
+        <View className="mt-6 pl-6 pb-2">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row pr-6">
+            {categories.map((cat) => (
+              <TouchableOpacity key={cat} onPress={() => setSelectedCategory(cat)}
+                className={`mr-3 px-4 py-2.5 rounded-xl flex-row items-center border active:bg-gray-50 ${selectedCategory === cat ? 'bg-emerald-50 border-emerald-200' : 'bg-transparent border-transparent'}`}>
+                {getCategoryIcon(cat, selectedCategory === cat ? '#059669' : '#9CA3AF')}
+                <Text className={`ml-2 text-sm font-bold ${selectedCategory === cat ? 'text-emerald-700' : 'text-gray-400'}`}>{cat}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
         </View>
+      </View>
 
-      </ScrollView>
+      {/* LISTA DE LUGARES */}
+      {loading ? (
+        <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#059669" /></View>
+      ) : (
+        <FlatList
+          data={filteredPlaces}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={renderPlaceCard}
+          contentContainerStyle={{ padding: 24, paddingBottom: 100 }}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={<View className="items-center mt-10"><Text className="text-gray-400">Nenhum resultado encontrado.</Text></View>}
+        />
+      )}
     </View>
   );
 }

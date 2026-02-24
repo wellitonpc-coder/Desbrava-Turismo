@@ -18,7 +18,7 @@
         "backgroundColor": "#064E3B"
       },
       "package": "com.desbrava.turismo",
-      "edgeToEdgeEnabled": true,
+      "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -43,6 +43,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3fede6f7-33f8-4e3a-aa5b-fcecd035b35f"
+      }
     }
   }
 }
